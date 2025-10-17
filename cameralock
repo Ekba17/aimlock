@@ -1,0 +1,63 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local Mouse = LocalPlayer:GetMouse()
+
+local isLocked = false
+local lockedTargetHead = nil
+local lockRadius = 5
+
+local function getClosestHeadNearCursor()
+	local camPos = Camera.CFrame.Position
+	local mouseDirection = (Mouse.Hit.Position - camPos).Unit
+
+	local closestHead = nil
+	local closestDist = math.huge
+
+	for _, player in pairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character then
+			local head = player.Character:FindFirstChild("Head")
+			if head then
+				local toHead = (head.Position - camPos)
+				local projection = toHead:Dot(mouseDirection)
+				if projection > 0 then
+					local pointOnRay = camPos + mouseDirection * projection
+					local distanceFromRay = (head.Position - pointOnRay).Magnitude
+					if distanceFromRay <= lockRadius and projection < closestDist then
+						closestDist = projection
+						closestHead = head
+					end
+				end
+			end
+		end
+	end
+
+	return closestHead
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.F then
+		if not isLocked then
+			local targetHead = getClosestHeadNearCursor()
+			if targetHead then
+				lockedTargetHead = targetHead
+				isLocked = true
+			end
+		else
+			isLocked = false
+			lockedTargetHead = nil
+		end
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if isLocked and lockedTargetHead and lockedTargetHead.Parent then
+		local camPos = Camera.CFrame.Position
+		local targetPos = lockedTargetHead.Position
+		Camera.CFrame = CFrame.new(camPos, targetPos)
+	end
+end)
